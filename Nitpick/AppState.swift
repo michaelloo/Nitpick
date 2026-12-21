@@ -74,20 +74,20 @@ final class AppState {
 
     func openRepository(at url: URL) async {
         let path = url.path
-        guard await gitService.isGitRepository(at: path) else {
-            errorMessage = "Not a git repository: \(path)"
-            return
-        }
-
         do {
+            try await gitService.validateRepository(at: path)
             let worktrees = try await gitService.listWorktrees(repoPath: path)
             repository = Repository(path: path, worktrees: worktrees)
             loadComments()
             errorMessage = nil
 
-            // Auto-select first worktree
-            if let first = worktrees.first {
-                selectWorktree(first)
+            // Select the worktree that was opened; the list also includes its siblings
+            let openedPath = url.resolvingSymlinksInPath().path
+            let opened = worktrees.first {
+                URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path == openedPath
+            }
+            if let opened = opened ?? worktrees.first {
+                selectWorktree(opened)
             }
         } catch {
             errorMessage = error.localizedDescription
